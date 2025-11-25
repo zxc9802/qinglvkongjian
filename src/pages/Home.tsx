@@ -1,11 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { getMemories } from '@/db/api';
+import { Link, useNavigate } from 'react-router-dom';
+import { getMemories, deleteMemory } from '@/db/api';
+import { useAuth } from '@/components/auth/AuthProvider';
 import type { MemoryWithUser } from '@/types/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Heart, Calendar, Tag, Plus, Image as ImageIcon, Mic } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Heart, Calendar, Tag, Plus, Mic, Edit, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
@@ -25,6 +36,11 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [memoryToDelete, setMemoryToDelete] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const { profile } = useAuth();
+  const navigate = useNavigate();
   const { toast } = useToast();
 
   const loadMemories = async (pageNum: number) => {
@@ -59,6 +75,42 @@ export default function Home() {
     const nextPage = page + 1;
     setPage(nextPage);
     loadMemories(nextPage);
+  };
+
+  const handleDeleteClick = (memoryId: string) => {
+    setMemoryToDelete(memoryId);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!memoryToDelete) return;
+
+    setIsDeleting(true);
+    try {
+      await deleteMemory(memoryToDelete);
+      toast({
+        title: '删除成功',
+        description: '回忆已删除',
+      });
+      setDeleteDialogOpen(false);
+      setMemoryToDelete(null);
+      // 重新加载第一页
+      setPage(1);
+      loadMemories(1);
+    } catch (error) {
+      console.error('删除回忆失败:', error);
+      toast({
+        title: '删除失败',
+        description: error instanceof Error ? error.message : '删除回忆时出现错误',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleEdit = (memoryId: string) => {
+    navigate(`/edit/${memoryId}`);
   };
 
   return (
@@ -108,20 +160,44 @@ export default function Home() {
 
                   <Card className="xl:ml-20 card-hover">
                     <CardContent className="p-6">
-                      {/* 日期和心情 */}
-                      <div className="flex flex-wrap items-center gap-3 mb-4">
-                        <div className="flex items-center text-sm text-muted-foreground">
-                          <Calendar className="w-4 h-4 mr-1" />
-                          {format(new Date(memory.memory_date), 'yyyy年MM月dd日', { locale: zhCN })}
+                      {/* 日期、心情和操作按钮 */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="flex items-center text-sm text-muted-foreground">
+                            <Calendar className="w-4 h-4 mr-1" />
+                            {format(new Date(memory.memory_date), 'yyyy年MM月dd日', { locale: zhCN })}
+                          </div>
+                          {memory.mood && (
+                            <Badge variant="secondary" className="text-base">
+                              {moodEmojis[memory.mood] || '😊'} {memory.mood}
+                            </Badge>
+                          )}
+                          <div className="text-sm text-muted-foreground">
+                            by {memory.user?.nickname || memory.user?.username}
+                          </div>
                         </div>
-                        {memory.mood && (
-                          <Badge variant="secondary" className="text-base">
-                            {moodEmojis[memory.mood] || '😊'} {memory.mood}
-                          </Badge>
+                        
+                        {/* 编辑和删除按钮 - 只对自己创建的回忆显示 */}
+                        {profile?.id === memory.user_id && (
+                          <div className="flex gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEdit(memory.id)}
+                              title="编辑"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteClick(memory.id)}
+                              title="删除"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
                         )}
-                        <div className="text-sm text-muted-foreground">
-                          by {memory.user?.nickname || memory.user?.username}
-                        </div>
                       </div>
 
                       {/* 标题 */}
@@ -206,6 +282,24 @@ export default function Home() {
           )}
         </div>
       </div>
+
+      {/* 删除确认对话框 */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定要删除这个回忆吗？此操作无法撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteConfirm} disabled={isDeleting}>
+              {isDeleting ? '删除中...' : '确认删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

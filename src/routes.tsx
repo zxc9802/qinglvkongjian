@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Home from './pages/Home';
 import CreateMemory from './pages/CreateMemory';
+import EditMemory from './pages/EditMemory';
 import ImportantDates from './pages/ImportantDates';
 import Messages from './pages/Messages';
 import Profile from './pages/Profile';
@@ -23,6 +24,12 @@ const routes: RouteConfig[] = [
     name: '创建回忆',
     path: '/create',
     element: <CreateMemory />,
+  },
+  {
+    name: '编辑回忆',
+    path: '/edit/:id',
+    element: <EditMemory />,
+    visible: false,
   },
   {
     name: '重要日期',
