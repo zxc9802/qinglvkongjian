@@ -25,6 +25,15 @@ const moodOptions = [
   { value: 'sweet', label: '甜蜜 🍬' },
 ];
 
+const imageStyleOptions = [
+  { value: 'sketch', label: '手绘风格 ✏️' },
+  { value: 'comic', label: '漫画风格 📚' },
+  { value: 'realistic', label: '写实风格 📷' },
+  { value: 'watercolor', label: '水彩风格 🎨' },
+  { value: 'oil-painting', label: '油画风格 🖼️' },
+  { value: 'cartoon', label: '卡通风格 🎭' },
+];
+
 export default function EditMemory() {
   const { id } = useParams<{ id: string }>();
   const [loading, setLoading] = useState(true);
@@ -42,6 +51,8 @@ export default function EditMemory() {
 
   // AI生图相关
   const [aiPrompt, setAiPrompt] = useState('');
+  const [imageStyle, setImageStyle] = useState('sketch');
+  const [useContentForAI, setUseContentForAI] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
 
@@ -209,15 +220,49 @@ export default function EditMemory() {
     setTags((prev) => prev.filter((t) => t !== tag));
   };
 
+  // 获取风格描述
+  const getStyleDescription = (style: string): string => {
+    const styleMap: Record<string, string> = {
+      'sketch': '手绘风格，线条简洁，黑白素描',
+      'comic': '漫画风格，色彩鲜艳，夸张表现',
+      'realistic': '写实风格，真实细腻，照片质感',
+      'watercolor': '水彩风格，柔和渐变，艺术感强',
+      'oil-painting': '油画风格，笔触明显，色彩浓郁',
+      'cartoon': '卡通风格，可爱简约，色块分明',
+    };
+    return styleMap[style] || '';
+  };
+
   // AI生成图片
   const handleAIGenerate = async () => {
-    if (!aiPrompt.trim()) {
-      toast({
-        title: '请输入描述',
-        description: '请描述你想生成的图片',
-        variant: 'destructive',
-      });
-      return;
+    let finalPrompt = '';
+
+    if (useContentForAI) {
+      // 根据内容生成
+      if (!title.trim() && !content.trim()) {
+        toast({
+          title: '内容为空',
+          description: '请先填写标题或内容',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      const contentText = `${title ? title + '。' : ''}${content || ''}`;
+      const styleDesc = getStyleDescription(imageStyle);
+      finalPrompt = `${contentText}。${styleDesc}`;
+    } else {
+      // 手动输入
+      if (!aiPrompt.trim()) {
+        toast({
+          title: '请输入描述',
+          description: '请描述你想生成的图片',
+          variant: 'destructive',
+        });
+        return;
+      }
+      const styleDesc = getStyleDescription(imageStyle);
+      finalPrompt = `${aiPrompt}。${styleDesc}`;
     }
 
     setIsGenerating(true);
@@ -229,7 +274,7 @@ export default function EditMemory() {
             {
               parts: [
                 {
-                  text: aiPrompt,
+                  text: finalPrompt,
                 },
               ],
             },
@@ -520,18 +565,83 @@ export default function EditMemory() {
                       AI生成
                     </Button>
                   </DialogTrigger>
-                  <DialogContent>
+                  <DialogContent className="max-w-2xl">
                     <DialogHeader>
                       <DialogTitle>AI生成图片</DialogTitle>
-                      <DialogDescription>描述你想生成的图片场景</DialogDescription>
+                      <DialogDescription>选择生成方式和图片风格</DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
-                      <Textarea
-                        placeholder="例如：一对情侣在海边看日落，浪漫温馨的氛围，卡通风格"
-                        value={aiPrompt}
-                        onChange={(e) => setAiPrompt(e.target.value)}
-                        rows={4}
-                      />
+                      {/* 生成方式选择 */}
+                      <div className="space-y-2">
+                        <Label>生成方式</Label>
+                        <div className="flex gap-3">
+                          <Button
+                            type="button"
+                            variant={!useContentForAI ? 'default' : 'outline'}
+                            onClick={() => setUseContentForAI(false)}
+                            className="flex-1"
+                          >
+                            手动输入描述
+                          </Button>
+                          <Button
+                            type="button"
+                            variant={useContentForAI ? 'default' : 'outline'}
+                            onClick={() => setUseContentForAI(true)}
+                            className="flex-1"
+                          >
+                            根据内容生成
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* 风格选择 */}
+                      <div className="space-y-2">
+                        <Label htmlFor="image-style">图片风格</Label>
+                        <Select value={imageStyle} onValueChange={setImageStyle}>
+                          <SelectTrigger id="image-style">
+                            <SelectValue placeholder="选择风格" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {imageStyleOptions.map((option) => (
+                              <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* 描述输入 */}
+                      {!useContentForAI && (
+                        <div className="space-y-2">
+                          <Label htmlFor="ai-prompt">图片描述</Label>
+                          <Textarea
+                            id="ai-prompt"
+                            placeholder="例如：一对情侣在海边看日落，浪漫温馨的氛围"
+                            value={aiPrompt}
+                            onChange={(e) => setAiPrompt(e.target.value)}
+                            rows={4}
+                          />
+                        </div>
+                      )}
+
+                      {/* 内容预览 */}
+                      {useContentForAI && (
+                        <div className="space-y-2">
+                          <Label>将根据以下内容生成图片</Label>
+                          <div className="bg-secondary/30 rounded-lg p-4 max-h-32 overflow-y-auto">
+                            {title || content ? (
+                              <p className="text-sm">
+                                {title && <span className="font-semibold">{title}。</span>}
+                                {content}
+                              </p>
+                            ) : (
+                              <p className="text-sm text-muted-foreground">请先填写标题或内容</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
                       <Button onClick={handleAIGenerate} disabled={isGenerating} className="w-full">
                         {isGenerating ? (
                           <>
