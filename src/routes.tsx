@@ -1,7 +1,12 @@
-import SamplePage from './pages/SamplePage';
 import type { ReactNode } from 'react';
+import Home from './pages/Home';
+import CreateMemory from './pages/CreateMemory';
+import ImportantDates from './pages/ImportantDates';
+import Messages from './pages/Messages';
+import Profile from './pages/Profile';
+import Login from './pages/Login';
 
-interface RouteConfig {
+export interface RouteConfig {
   name: string;
   path: string;
   element: ReactNode;
@@ -10,10 +15,37 @@ interface RouteConfig {
 
 const routes: RouteConfig[] = [
   {
-    name: 'Sample Page',
+    name: '时光轴',
     path: '/',
-    element: <SamplePage />
-  }
+    element: <Home />,
+  },
+  {
+    name: '创建回忆',
+    path: '/create',
+    element: <CreateMemory />,
+  },
+  {
+    name: '重要日期',
+    path: '/dates',
+    element: <ImportantDates />,
+  },
+  {
+    name: '留言板',
+    path: '/messages',
+    element: <Messages />,
+  },
+  {
+    name: '个人中心',
+    path: '/profile',
+    element: <Profile />,
+    visible: false,
+  },
+  {
+    name: '登录',
+    path: '/login',
+    element: <Login />,
+    visible: false,
+  },
 ];
 
 export default routes;
