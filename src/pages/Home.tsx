@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getMemories, deleteMemory, updateMemoryHidden } from '@/db/api';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { useSpace } from '@/contexts/SpaceContext';
 import type { MemoryWithUser } from '@/types/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,7 @@ export default function Home() {
   const [memoryToDelete, setMemoryToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const { profile } = useAuth();
+  const { currentSpaceOwnerId, isLoading: spaceLoading } = useSpace();
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -68,8 +70,11 @@ export default function Home() {
   };
 
   useEffect(() => {
-    loadMemories(1);
-  }, []);
+    // 等待SpaceContext初始化完成
+    if (!spaceLoading && currentSpaceOwnerId) {
+      loadMemories(1);
+    }
+  }, [spaceLoading, currentSpaceOwnerId]);
 
   const loadMore = () => {
     const nextPage = page + 1;

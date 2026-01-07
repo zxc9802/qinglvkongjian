@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getMessages, createMessage, markMessageAsRead, markAllMessagesAsRead, getUnreadMessageCount, updateMessageHidden } from '@/db/api';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { useSpace } from '@/contexts/SpaceContext';
 import type { MessageWithUsers } from '@/types/types';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -18,6 +19,7 @@ export default function Messages() {
   const [sending, setSending] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const { profile } = useAuth();
+  const { currentSpaceOwnerId, isLoading: spaceLoading } = useSpace();
   const { toast } = useToast();
 
   const loadMessages = async () => {
@@ -41,8 +43,11 @@ export default function Messages() {
   };
 
   useEffect(() => {
-    loadMessages();
-  }, []);
+    // 等待SpaceContext初始化完成
+    if (!spaceLoading && currentSpaceOwnerId) {
+      loadMessages();
+    }
+  }, [spaceLoading, currentSpaceOwnerId]);
 
   const handleSend = async () => {
     if (!newMessage.trim()) {

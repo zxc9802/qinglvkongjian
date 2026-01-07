@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getImportantDates, createImportantDate, updateImportantDate, deleteImportantDate } from '@/db/api';
+import { useSpace } from '@/contexts/SpaceContext';
 import type { ImportantDate, CreateImportantDateInput } from '@/types/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +25,7 @@ export default function ImportantDates() {
     repeat_yearly: true,
     description: '',
   });
+  const { currentSpaceOwnerId, isLoading: spaceLoading } = useSpace();
   const { toast } = useToast();
 
   const loadDates = async () => {
@@ -44,8 +46,11 @@ export default function ImportantDates() {
   };
 
   useEffect(() => {
-    loadDates();
-  }, []);
+    // 等待SpaceContext初始化完成
+    if (!spaceLoading && currentSpaceOwnerId) {
+      loadDates();
+    }
+  }, [spaceLoading, currentSpaceOwnerId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
