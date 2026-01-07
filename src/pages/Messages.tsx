@@ -208,11 +208,7 @@ export default function Messages() {
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
                           <span className="font-medium">
-                            {isReceived ? (
-                              <>来自 {message.from_user?.nickname || message.from_user?.username}</>
-                            ) : (
-                              <>发送给 {message.to_user?.nickname || message.to_user?.username}</>
-                            )}
+                            {message.from_user?.nickname || message.from_user?.username || '未知用户'}
                           </span>
                           {isUnread && <Badge variant="default">未读</Badge>}
                           {message.is_hidden && <Badge variant="secondary">已隐藏</Badge>}
