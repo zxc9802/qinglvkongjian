@@ -27,7 +27,7 @@ const moodOptions = [
 
 const imageStyleOptions = [
   { value: 'sketch', label: '手绘风格 ✏️' },
-  { value: 'comic', label: '漫画风格 📚' },
+  { value: 'comic', label: '日漫风格 📚' },
   { value: 'realistic', label: '写实风格 📷' },
   { value: 'watercolor', label: '水彩风格 🎨' },
   { value: 'oil-painting', label: '油画风格 🖼️' },
@@ -180,7 +180,7 @@ export default function CreateMemory() {
   const getStyleDescription = (style: string): string => {
     const styleMap: Record<string, string> = {
       'sketch': '手绘风格，线条简洁，黑白素描',
-      'comic': '漫画风格，色彩鲜艳，夸张表现',
+      'comic': '日本动漫风格，精致细腻，色彩鲜艳，大眼睛特征',
       'realistic': '写实风格，真实细腻，照片质感',
       'watercolor': '水彩风格，柔和渐变，艺术感强',
       'oil-painting': '油画风格，笔触明显，色彩浓郁',
@@ -336,6 +336,16 @@ export default function CreateMemory() {
         setRecordingInterval(null);
       }
     }
+  };
+
+  // 清理录音状态
+  const cleanupRecording = () => {
+    if (isRecording) {
+      stopRecording();
+    }
+    setRecordingTime(0);
+    setAudioChunks([]);
+    setAudioText('');
   };
 
   // 保存录音
@@ -635,7 +645,15 @@ export default function CreateMemory() {
               <CardDescription>录制语音消息</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Dialog open={audioDialogOpen} onOpenChange={setAudioDialogOpen}>
+              <Dialog 
+                open={audioDialogOpen} 
+                onOpenChange={(open) => {
+                  setAudioDialogOpen(open);
+                  if (!open) {
+                    cleanupRecording();
+                  }
+                }}
+              >
                 <DialogTrigger asChild>
                   <Button type="button" variant="outline">
                     <Mic className="w-4 h-4 mr-2" />
