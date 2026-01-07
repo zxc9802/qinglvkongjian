@@ -2,13 +2,16 @@ import { supabase } from './supabase';
 import type {
   Profile,
   Memory,
+  MemoryReply,
   ImportantDate,
   Message,
   Invitation,
   MemoryWithUser,
+  MemoryReplyWithUser,
   MessageWithUsers,
   InvitationWithUsers,
   CreateMemoryInput,
+  CreateMemoryReplyInput,
   CreateImportantDateInput,
   CreateMessageInput,
   CreateInvitationInput,
@@ -311,23 +314,37 @@ export async function getMessages(page = 1, pageSize = 50): Promise<MessageWithU
   const to = from + pageSize - 1;
   const spaceOwnerId = await getCurrentSpaceOwnerId();
 
-  const { data, error } = await supabase
+  // 获取所有留言（包括主留言和回复）
+  const { data: allMessages, error } = await supabase
     .from('messages')
     .select(`
       *,
-      from_user:profiles!messages_from_user_id_fkey(*),
-      to_user:profiles!messages_to_user_id_fkey(*)
+      from_user:profiles!messages_from_user_id_fkey(*)
     `)
     .eq('space_owner_id', spaceOwnerId)
-    .order('created_at', { ascending: false })
-    .range(from, to);
+    .order('created_at', { ascending: false });
 
   if (error) {
     console.error('获取留言列表失败:', error);
     return [];
   }
 
-  return Array.isArray(data) ? data : [];
+  if (!Array.isArray(allMessages)) return [];
+
+  // 分离主留言和回复
+  const mainMessages = allMessages.filter(msg => !msg.parent_id);
+  const replies = allMessages.filter(msg => msg.parent_id);
+
+  // 为每个主留言添加回复
+  const messagesWithReplies = mainMessages.map(msg => ({
+    ...msg,
+    replies: replies
+      .filter(reply => reply.parent_id === msg.id)
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+  }));
+
+  // 应用分页
+  return messagesWithReplies.slice(from, to + 1);
 }
 
 export async function getUnreadMessageCount(): Promise<number> {
@@ -739,4 +756,77 @@ export async function updateMessageHidden(messageId: string, isHidden: boolean):
   }
 
   return data;
+}
+
+// ==================== Memory Reply API ====================
+
+export async function getMemoryReplies(memoryId: string): Promise<MemoryReplyWithUser[]> {
+  const { data, error } = await supabase
+    .from('memory_replies')
+    .select(`
+      *,
+      user:profiles!memory_replies_user_id_fkey(*)
+    `)
+    .eq('memory_id', memoryId)
+    .order('created_at', { ascending: true });
+
+  if (error) {
+    console.error('获取回复列表失败:', error);
+    return [];
+  }
+
+  return Array.isArray(data) ? data : [];
+}
+
+export async function createMemoryReply(input: CreateMemoryReplyInput): Promise<MemoryReply | null> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const spaceOwnerId = await getCurrentSpaceOwnerId();
+
+  const { data, error } = await supabase
+    .from('memory_replies')
+    .insert({
+      memory_id: input.memory_id,
+      user_id: user.id,
+      space_owner_id: spaceOwnerId,
+      content: input.content,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error('创建回复失败:', error);
+    throw error;
+  }
+
+  return data;
+}
+
+export async function updateMemoryReply(id: string, content: string): Promise<MemoryReply | null> {
+  const { data, error } = await supabase
+    .from('memory_replies')
+    .update({ content })
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) {
+    console.error('更新回复失败:', error);
+    throw error;
+  }
+
+  return data;
+}
+
+export async function deleteMemoryReply(id: string): Promise<void> {
+  const { error } = await supabase
+    .from('memory_replies')
+    .delete()
+    .eq('id', id);
+
+  if (error) {
+    console.error('删除回复失败:', error);
+    throw error;
+  }
 }

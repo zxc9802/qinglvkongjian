@@ -240,7 +240,11 @@ export default function Home() {
 
                       {/* 标题 */}
                       {memory.title && (
-                        <h3 className="text-xl font-semibold mb-3">{memory.title}</h3>
+                        <Link to={`/memory/${memory.id}`}>
+                          <h3 className="text-xl font-semibold mb-3 hover:text-primary transition-colors cursor-pointer">
+                            {memory.title}
+                          </h3>
+                        </Link>
                       )}
 
                       {/* 内容 */}

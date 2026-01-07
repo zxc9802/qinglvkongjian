@@ -55,12 +55,23 @@ export interface ImportantDate {
 export interface Message {
   id: string;
   from_user_id: string;
-  to_user_id: string;
+  to_user_id: string | null;
   space_owner_id: string;
   content: string;
   is_read: boolean;
   is_hidden: boolean;
+  parent_id: string | null;
   created_at: string;
+}
+
+export interface MemoryReply {
+  id: string;
+  memory_id: string;
+  user_id: string;
+  space_owner_id: string;
+  content: string;
+  created_at: string;
+  updated_at: string;
 }
 
 // 扩展类型（包含关联数据）
@@ -68,9 +79,14 @@ export interface MemoryWithUser extends Memory {
   user?: Profile;
 }
 
+export interface MemoryReplyWithUser extends MemoryReply {
+  user?: Profile;
+}
+
 export interface MessageWithUsers extends Message {
   from_user?: Profile;
   to_user?: Profile;
+  replies?: MessageWithUsers[];
 }
 
 export interface InvitationWithUsers extends Invitation {
@@ -99,6 +115,11 @@ export interface CreateImportantDateInput {
 
 export interface CreateMessageInput {
   to_user_id: string;
+  content: string;
+}
+
+export interface CreateMemoryReplyInput {
+  memory_id: string;
   content: string;
 }
 
