@@ -8,6 +8,7 @@ import {
   cancelInvitation,
   getSpaceMembers,
 } from '@/db/api';
+import { useSpace } from '@/contexts/SpaceContext';
 import type { InvitationWithUsers, Profile } from '@/types/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,7 @@ export default function Invitations() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const { toast } = useToast();
+  const { loadSpaces } = useSpace();
 
   useEffect(() => {
     loadData();
@@ -93,9 +95,11 @@ export default function Invitations() {
       await acceptInvitation(invitationId);
       toast({
         title: '已接受邀请',
-        description: '对方已加入你的空间',
+        description: '你已加入对方的空间，可以在顶部切换空间',
       });
       loadData();
+      // 重新加载可用空间列表
+      await loadSpaces();
     } catch (error) {
       console.error('接受邀请失败:', error);
       toast({

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/components/auth/AuthProvider';
+import SpaceSwitcher from '@/components/SpaceSwitcher';
 import routes from '@/routes';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -50,6 +51,11 @@ const Header = () => {
 
           {/* User Menu */}
           <div className="flex items-center gap-4">
+            {/* Space Switcher - Desktop */}
+            <div className="hidden xl:block">
+              <SpaceSwitcher />
+            </div>
+
             <Link to="/profile" className="hidden xl:flex items-center gap-2">
               <Avatar className="h-8 w-8">
                 <AvatarImage src={profile?.avatar_url || ''} />
@@ -73,6 +79,11 @@ const Header = () => {
               </SheetTrigger>
               <SheetContent side="right" className="w-64">
                 <div className="flex flex-col gap-6 mt-8">
+                  {/* Space Switcher - Mobile */}
+                  <div className="px-3">
+                    <SpaceSwitcher />
+                  </div>
+
                   {/* User Info */}
                   <Link
                     to="/profile"
