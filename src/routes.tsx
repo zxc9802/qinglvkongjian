@@ -5,6 +5,7 @@ import EditMemory from './pages/EditMemory';
 import ImportantDates from './pages/ImportantDates';
 import Messages from './pages/Messages';
 import Invitations from './pages/Invitations';
+import MemberSpace from './pages/MemberSpace';
 import Profile from './pages/Profile';
 import Login from './pages/Login';
 
@@ -46,6 +47,12 @@ const routes: RouteConfig[] = [
     name: '空间管理',
     path: '/invitations',
     element: <Invitations />,
+  },
+  {
+    name: '成员空间',
+    path: '/member/:memberId',
+    element: <MemberSpace />,
+    visible: false,
   },
   {
     name: '个人中心',

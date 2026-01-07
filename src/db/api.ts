@@ -670,58 +670,6 @@ export async function getSpaceMembers(): Promise<Profile[]> {
   return members || [];
 }
 
-// 获取用户可以访问的所有空间
-export async function getAccessibleSpaces(): Promise<Profile[]> {
-  const userId = (await supabase.auth.getUser()).data.user!.id;
-
-  // 获取当前用户的profile
-  const { data: currentProfile, error: profileError } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', userId)
-    .single();
-
-  if (profileError) {
-    console.error('获取当前用户信息失败:', profileError);
-    throw profileError;
-  }
-
-  // 获取所有已接受的邀请（作为被邀请人）
-  const { data: acceptedInvitations, error: invitationsError } = await supabase
-    .from('invitations')
-    .select('inviter_id')
-    .eq('invitee_id', userId)
-    .eq('status', 'accepted');
-
-  if (invitationsError) {
-    console.error('获取已接受的邀请失败:', invitationsError);
-    throw invitationsError;
-  }
-
-  const spaces: Profile[] = [currentProfile]; // 自己的空间
-
-  if (acceptedInvitations && acceptedInvitations.length > 0) {
-    // 获取邀请人的信息（这些是用户可以访问的其他空间）
-    const inviterIds = acceptedInvitations.map(inv => inv.inviter_id);
-
-    const { data: inviterProfiles, error: inviterError } = await supabase
-      .from('profiles')
-      .select('*')
-      .in('id', inviterIds);
-
-    if (inviterError) {
-      console.error('获取空间所有者信息失败:', inviterError);
-      throw inviterError;
-    }
-
-    if (inviterProfiles) {
-      spaces.push(...inviterProfiles);
-    }
-  }
-
-  return spaces;
-}
-
 // 更新回忆隐藏状态
 export async function updateMemoryHidden(memoryId: string, isHidden: boolean): Promise<Memory> {
   const { data, error } = await supabase
