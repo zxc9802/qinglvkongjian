@@ -126,7 +126,7 @@ export async function getMemories(page = 1, pageSize = 20): Promise<MemoryWithUs
     .from('memories')
     .select(`
       *,
-      user:profiles(*)
+      user:profiles!memories_user_id_fkey(*)
     `)
     .eq('space_owner_id', spaceOwnerId)
     .order('memory_date', { ascending: false })
@@ -146,7 +146,7 @@ export async function getMemoryById(id: string): Promise<MemoryWithUser | null> 
     .from('memories')
     .select(`
       *,
-      user:profiles(*)
+      user:profiles!memories_user_id_fkey(*)
     `)
     .eq('id', id)
     .maybeSingle();
@@ -219,7 +219,7 @@ export async function searchMemories(query: string): Promise<MemoryWithUser[]> {
     .from('memories')
     .select(`
       *,
-      user:profiles(*)
+      user:profiles!memories_user_id_fkey(*)
     `)
     .or(`title.ilike.%${query}%,content.ilike.%${query}%`)
     .order('memory_date', { ascending: false })
