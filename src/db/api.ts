@@ -485,9 +485,12 @@ export async function createInvitation(inviteeUsername: string): Promise<Invitat
   }
 
   // 创建新邀请
+  const userId = (await supabase.auth.getUser()).data.user!.id;
+  
   const { data, error } = await supabase
     .from('invitations')
     .insert({
+      inviter_id: userId,
       invitee_id: inviteeProfile.id,
     })
     .select()
