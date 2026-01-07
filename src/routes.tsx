@@ -4,6 +4,7 @@ import CreateMemory from './pages/CreateMemory';
 import EditMemory from './pages/EditMemory';
 import ImportantDates from './pages/ImportantDates';
 import Messages from './pages/Messages';
+import Invitations from './pages/Invitations';
 import Profile from './pages/Profile';
 import Login from './pages/Login';
 
@@ -40,6 +41,11 @@ const routes: RouteConfig[] = [
     name: '留言板',
     path: '/messages',
     element: <Messages />,
+  },
+  {
+    name: '空间管理',
+    path: '/invitations',
+    element: <Invitations />,
   },
   {
     name: '个人中心',

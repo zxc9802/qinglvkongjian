@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getMessages, createMessage, markMessageAsRead, markAllMessagesAsRead, getUnreadMessageCount } from '@/db/api';
+import { getMessages, createMessage, markMessageAsRead, markAllMessagesAsRead, getUnreadMessageCount, updateMessageHidden } from '@/db/api';
 import { useAuth } from '@/components/auth/AuthProvider';
 import type { MessageWithUsers } from '@/types/types';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { MessageCircle, Send, CheckCheck } from 'lucide-react';
+import { MessageCircle, Send, CheckCheck, Eye, EyeOff } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 
@@ -113,6 +113,27 @@ export default function Messages() {
     }
   };
 
+  const handleToggleHidden = async (messageId: string, currentHidden: boolean) => {
+    try {
+      await updateMessageHidden(messageId, !currentHidden);
+      toast({
+        title: currentHidden ? '已显示' : '已隐藏',
+        description: currentHidden ? '留言已对其他成员显示' : '留言已对其他成员隐藏',
+      });
+      // 更新本地状态
+      setMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? { ...m, is_hidden: !currentHidden } : m))
+      );
+    } catch (error) {
+      console.error('更新隐藏状态失败:', error);
+      toast({
+        title: '操作失败',
+        description: error instanceof Error ? error.message : '更新隐藏状态时出现错误',
+        variant: 'destructive',
+      });
+    }
+  };
+
   return (
     <div className="container mx-auto py-8 px-4">
       <div className="max-w-4xl mx-auto">
@@ -165,6 +186,7 @@ export default function Messages() {
             {messages.map((message) => {
               const isReceived = message.to_user_id === profile?.id;
               const isUnread = isReceived && !message.is_read;
+              const isSentByMe = message.from_user_id === profile?.id;
 
               return (
                 <Card
@@ -188,11 +210,30 @@ export default function Messages() {
                             )}
                           </span>
                           {isUnread && <Badge variant="default">未读</Badge>}
+                          {message.is_hidden && <Badge variant="secondary">已隐藏</Badge>}
                         </div>
                         <CardDescription>
                           {format(new Date(message.created_at), 'yyyy年MM月dd日 HH:mm', { locale: zhCN })}
                         </CardDescription>
                       </div>
+                      {/* 隐藏按钮 - 只对自己发送的留言显示 */}
+                      {isSentByMe && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleHidden(message.id, message.is_hidden);
+                          }}
+                          title={message.is_hidden ? '显示给其他成员' : '对其他成员隐藏'}
+                        >
+                          {message.is_hidden ? (
+                            <EyeOff className="w-4 h-4" />
+                          ) : (
+                            <Eye className="w-4 h-4" />
+                          )}
+                        </Button>
+                      )}
                     </div>
                   </CardHeader>
                   <CardContent>

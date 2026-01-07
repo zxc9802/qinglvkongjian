@@ -1,6 +1,7 @@
 // 数据库类型定义
 
 export type UserRole = 'user' | 'admin';
+export type InvitationStatus = 'pending' | 'accepted' | 'rejected';
 
 export interface Profile {
   id: string;
@@ -9,7 +10,18 @@ export interface Profile {
   avatar_url: string | null;
   role: UserRole;
   partner_id: string | null;
+  hide_memories: boolean;
+  hide_messages: boolean;
   created_at: string;
+}
+
+export interface Invitation {
+  id: string;
+  inviter_id: string;
+  invitee_id: string;
+  status: InvitationStatus;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Memory {
@@ -23,6 +35,7 @@ export interface Memory {
   audio_text: string | null;
   tags: string[] | null;
   memory_date: string;
+  is_hidden: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -43,6 +56,7 @@ export interface Message {
   to_user_id: string;
   content: string;
   is_read: boolean;
+  is_hidden: boolean;
   created_at: string;
 }
 
@@ -54,6 +68,11 @@ export interface MemoryWithUser extends Memory {
 export interface MessageWithUsers extends Message {
   from_user?: Profile;
   to_user?: Profile;
+}
+
+export interface InvitationWithUsers extends Invitation {
+  inviter?: Profile;
+  invitee?: Profile;
 }
 
 // 表单类型
@@ -84,4 +103,26 @@ export interface UpdateProfileInput {
   nickname?: string;
   avatar_url?: string;
   partner_id?: string;
+  hide_memories?: boolean;
+  hide_messages?: boolean;
+}
+
+export interface CreateInvitationInput {
+  invitee_username: string;
+}
+
+export interface UpdateMemoryInput {
+  title?: string;
+  content?: string;
+  mood?: string;
+  images?: string[];
+  audio_url?: string;
+  audio_text?: string;
+  tags?: string[];
+  memory_date?: string;
+  is_hidden?: boolean;
+}
+
+export interface UpdateMessageInput {
+  is_hidden?: boolean;
 }

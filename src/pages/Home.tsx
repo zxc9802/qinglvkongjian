@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getMemories, deleteMemory } from '@/db/api';
+import { getMemories, deleteMemory, updateMemoryHidden } from '@/db/api';
 import { useAuth } from '@/components/auth/AuthProvider';
 import type { MemoryWithUser } from '@/types/types';
 import { Card, CardContent } from '@/components/ui/card';
@@ -16,7 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Heart, Calendar, Tag, Plus, Mic, Edit, Trash2 } from 'lucide-react';
+import { Heart, Calendar, Tag, Plus, Mic, Edit, Trash2, Eye, EyeOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
@@ -113,6 +113,27 @@ export default function Home() {
     navigate(`/edit/${memoryId}`);
   };
 
+  const handleToggleHidden = async (memoryId: string, currentHidden: boolean) => {
+    try {
+      await updateMemoryHidden(memoryId, !currentHidden);
+      toast({
+        title: currentHidden ? '已显示' : '已隐藏',
+        description: currentHidden ? '回忆已对其他成员显示' : '回忆已对其他成员隐藏',
+      });
+      // 更新本地状态
+      setMemories((prev) =>
+        prev.map((m) => (m.id === memoryId ? { ...m, is_hidden: !currentHidden } : m))
+      );
+    } catch (error) {
+      console.error('更新隐藏状态失败:', error);
+      toast({
+        title: '操作失败',
+        description: error instanceof Error ? error.message : '更新隐藏状态时出现错误',
+        variant: 'destructive',
+      });
+    }
+  };
+
   return (
     <div className="container mx-auto py-8 px-4">
       <div className="max-w-4xl mx-auto">
@@ -177,9 +198,21 @@ export default function Home() {
                           </div>
                         </div>
                         
-                        {/* 编辑和删除按钮 - 只对自己创建的回忆显示 */}
+                        {/* 编辑、隐藏和删除按钮 - 只对自己创建的回忆显示 */}
                         {profile?.id === memory.user_id && (
                           <div className="flex gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleToggleHidden(memory.id, memory.is_hidden)}
+                              title={memory.is_hidden ? '显示给其他成员' : '对其他成员隐藏'}
+                            >
+                              {memory.is_hidden ? (
+                                <EyeOff className="w-4 h-4" />
+                              ) : (
+                                <Eye className="w-4 h-4" />
+                              )}
+                            </Button>
                             <Button
                               variant="ghost"
                               size="icon"

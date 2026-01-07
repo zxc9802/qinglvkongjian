@@ -8,14 +8,17 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { User, Heart, Upload, Loader2 } from 'lucide-react';
+import { User, Heart, Upload, Loader2, Eye, EyeOff } from 'lucide-react';
 
 export default function Profile() {
   const { profile, refreshProfile } = useAuth();
   const [nickname, setNickname] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [partnerId, setPartnerId] = useState('');
+  const [hideMemories, setHideMemories] = useState(false);
+  const [hideMessages, setHideMessages] = useState(false);
   const [allProfiles, setAllProfiles] = useState<ProfileType[]>([]);
   const [isUpdating, setIsUpdating] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -26,6 +29,8 @@ export default function Profile() {
       setNickname(profile.nickname || '');
       setAvatarUrl(profile.avatar_url || '');
       setPartnerId(profile.partner_id || '');
+      setHideMemories(profile.hide_memories || false);
+      setHideMessages(profile.hide_messages || false);
     }
   }, [profile]);
 
@@ -131,6 +136,8 @@ export default function Profile() {
         nickname: nickname || undefined,
         avatar_url: avatarUrl || undefined,
         partner_id: partnerId || undefined,
+        hide_memories: hideMemories,
+        hide_messages: hideMessages,
       });
 
       await refreshProfile();
@@ -271,6 +278,55 @@ export default function Profile() {
                   </p>
                 </div>
               )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Eye className="w-5 h-5" />
+                隐私设置
+              </CardTitle>
+              <CardDescription>控制其他空间成员能看到的内容</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label htmlFor="hide-memories" className="text-base">
+                    隐藏我的回忆
+                  </Label>
+                  <p className="text-sm text-muted-foreground">
+                    开启后，空间成员将无法看到你创建的回忆
+                  </p>
+                </div>
+                <Switch
+                  id="hide-memories"
+                  checked={hideMemories}
+                  onCheckedChange={setHideMemories}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label htmlFor="hide-messages" className="text-base">
+                    隐藏我的留言
+                  </Label>
+                  <p className="text-sm text-muted-foreground">
+                    开启后，空间成员将无法看到你发送的留言
+                  </p>
+                </div>
+                <Switch
+                  id="hide-messages"
+                  checked={hideMessages}
+                  onCheckedChange={setHideMessages}
+                />
+              </div>
+
+              <div className="bg-secondary/30 rounded-lg p-4">
+                <p className="text-sm text-muted-foreground">
+                  💡 提示：隐私设置只影响其他空间成员，你自己始终可以看到所有内容
+                </p>
+              </div>
             </CardContent>
           </Card>
 

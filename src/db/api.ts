@@ -4,12 +4,17 @@ import type {
   Memory,
   ImportantDate,
   Message,
+  Invitation,
   MemoryWithUser,
   MessageWithUsers,
+  InvitationWithUsers,
   CreateMemoryInput,
   CreateImportantDateInput,
   CreateMessageInput,
+  CreateInvitationInput,
   UpdateProfileInput,
+  UpdateMemoryInput,
+  UpdateMessageInput,
 } from '@/types/types';
 
 // ==================== Profile API ====================
@@ -426,4 +431,236 @@ export async function deleteFile(bucketName: string, filePath: string): Promise<
     console.error('删除文件失败:', error);
     throw error;
   }
+}
+
+// ==================== Invitation API ====================
+
+// 创建邀请
+export async function createInvitation(inviteeUsername: string): Promise<Invitation> {
+  // 先查找被邀请人的ID
+  const { data: inviteeProfile, error: findError } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('username', inviteeUsername)
+    .maybeSingle();
+
+  if (findError) {
+    console.error('查找用户失败:', findError);
+    throw new Error('查找用户失败');
+  }
+
+  if (!inviteeProfile) {
+    throw new Error('用户不存在');
+  }
+
+  // 检查是否已经有邀请
+  const { data: existingInvitation } = await supabase
+    .from('invitations')
+    .select('*')
+    .eq('inviter_id', (await supabase.auth.getUser()).data.user!.id)
+    .eq('invitee_id', inviteeProfile.id)
+    .maybeSingle();
+
+  if (existingInvitation) {
+    if (existingInvitation.status === 'pending') {
+      throw new Error('已经发送过邀请，请等待对方回应');
+    } else if (existingInvitation.status === 'accepted') {
+      throw new Error('对方已经在你的空间中');
+    } else {
+      // rejected，可以重新邀请
+      const { data, error } = await supabase
+        .from('invitations')
+        .update({ status: 'pending', updated_at: new Date().toISOString() })
+        .eq('id', existingInvitation.id)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('更新邀请失败:', error);
+        throw error;
+      }
+
+      return data;
+    }
+  }
+
+  // 创建新邀请
+  const { data, error } = await supabase
+    .from('invitations')
+    .insert({
+      invitee_id: inviteeProfile.id,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error('创建邀请失败:', error);
+    throw error;
+  }
+
+  return data;
+}
+
+// 获取发出的邀请
+export async function getSentInvitations(): Promise<InvitationWithUsers[]> {
+  const { data, error } = await supabase
+    .from('invitations')
+    .select(`
+      *,
+      invitee:invitee_id(id, username, nickname, avatar_url)
+    `)
+    .eq('inviter_id', (await supabase.auth.getUser()).data.user!.id)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('获取发出的邀请失败:', error);
+    throw error;
+  }
+
+  return (data || []).map(item => ({
+    ...item,
+    invitee: Array.isArray(item.invitee) ? item.invitee[0] : item.invitee,
+  })) as InvitationWithUsers[];
+}
+
+// 获取收到的邀请
+export async function getReceivedInvitations(): Promise<InvitationWithUsers[]> {
+  const { data, error } = await supabase
+    .from('invitations')
+    .select(`
+      *,
+      inviter:inviter_id(id, username, nickname, avatar_url)
+    `)
+    .eq('invitee_id', (await supabase.auth.getUser()).data.user!.id)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('获取收到的邀请失败:', error);
+    throw error;
+  }
+
+  return (data || []).map(item => ({
+    ...item,
+    inviter: Array.isArray(item.inviter) ? item.inviter[0] : item.inviter,
+  })) as InvitationWithUsers[];
+}
+
+// 接受邀请
+export async function acceptInvitation(invitationId: string): Promise<Invitation> {
+  const { data, error } = await supabase
+    .from('invitations')
+    .update({ status: 'accepted', updated_at: new Date().toISOString() })
+    .eq('id', invitationId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error('接受邀请失败:', error);
+    throw error;
+  }
+
+  return data;
+}
+
+// 拒绝邀请
+export async function rejectInvitation(invitationId: string): Promise<Invitation> {
+  const { data, error } = await supabase
+    .from('invitations')
+    .update({ status: 'rejected', updated_at: new Date().toISOString() })
+    .eq('id', invitationId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error('拒绝邀请失败:', error);
+    throw error;
+  }
+
+  return data;
+}
+
+// 取消邀请
+export async function cancelInvitation(invitationId: string): Promise<void> {
+  const { error } = await supabase
+    .from('invitations')
+    .delete()
+    .eq('id', invitationId);
+
+  if (error) {
+    console.error('取消邀请失败:', error);
+    throw error;
+  }
+}
+
+// 获取空间成员列表
+export async function getSpaceMembers(): Promise<Profile[]> {
+  const userId = (await supabase.auth.getUser()).data.user!.id;
+
+  // 获取所有已接受的邀请
+  const { data: invitations, error } = await supabase
+    .from('invitations')
+    .select('inviter_id, invitee_id')
+    .eq('status', 'accepted')
+    .or(`inviter_id.eq.${userId},invitee_id.eq.${userId}`);
+
+  if (error) {
+    console.error('获取空间成员失败:', error);
+    throw error;
+  }
+
+  if (!invitations || invitations.length === 0) {
+    return [];
+  }
+
+  // 提取成员ID
+  const memberIds = invitations.map(inv => 
+    inv.inviter_id === userId ? inv.invitee_id : inv.inviter_id
+  );
+
+  // 获取成员信息
+  const { data: members, error: membersError } = await supabase
+    .from('profiles')
+    .select('*')
+    .in('id', memberIds);
+
+  if (membersError) {
+    console.error('获取成员信息失败:', membersError);
+    throw membersError;
+  }
+
+  return members || [];
+}
+
+// 更新回忆隐藏状态
+export async function updateMemoryHidden(memoryId: string, isHidden: boolean): Promise<Memory> {
+  const { data, error } = await supabase
+    .from('memories')
+    .update({ is_hidden: isHidden })
+    .eq('id', memoryId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error('更新回忆隐藏状态失败:', error);
+    throw error;
+  }
+
+  return data;
+}
+
+// 更新留言隐藏状态
+export async function updateMessageHidden(messageId: string, isHidden: boolean): Promise<Message> {
+  const { data, error } = await supabase
+    .from('messages')
+    .update({ is_hidden: isHidden })
+    .eq('id', messageId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error('更新留言隐藏状态失败:', error);
+    throw error;
+  }
+
+  return data;
 }
