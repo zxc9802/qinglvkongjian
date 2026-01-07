@@ -116,6 +116,7 @@ export interface CreateImportantDateInput {
 export interface CreateMessageInput {
   to_user_id: string;
   content: string;
+  parent_id?: string;
 }
 
 export interface CreateMemoryReplyInput {
