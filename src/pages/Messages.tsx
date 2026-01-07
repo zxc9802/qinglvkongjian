@@ -58,10 +58,10 @@ export default function Messages() {
       return;
     }
 
-    if (!profile?.partner_id) {
+    if (!currentSpaceOwnerId) {
       toast({
         title: '无法发送',
-        description: '你还没有绑定伴侣',
+        description: '空间信息加载中，请稍后再试',
         variant: 'destructive',
       });
       return;
@@ -70,7 +70,7 @@ export default function Messages() {
     setSending(true);
     try {
       await createMessage({
-        to_user_id: profile.partner_id,
+        to_user_id: currentSpaceOwnerId,
         content: newMessage,
       });
 
@@ -145,7 +145,7 @@ export default function Messages() {
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between mb-8 gap-4">
           <div>
             <h1 className="text-3xl xl:text-4xl font-bold gradient-text mb-2">留言板</h1>
-            <p className="text-muted-foreground">与TA分享你的心情</p>
+            <p className="text-muted-foreground">在这里分享你的心情和想法</p>
           </div>
           {unreadCount > 0 && (
             <Button variant="outline" onClick={handleMarkAllAsRead}>
@@ -159,7 +159,7 @@ export default function Messages() {
         <Card className="mb-8">
           <CardHeader>
             <CardTitle>发送留言</CardTitle>
-            <CardDescription>给TA留下一句温暖的话</CardDescription>
+            <CardDescription>留下你的想法和心情</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <Textarea
