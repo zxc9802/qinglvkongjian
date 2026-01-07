@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { getMemoryById, getMemoryReplies, createMemoryReply, deleteMemoryReply, deleteMemory } from '@/db/api';
 import { useAuth } from '@/components/auth/AuthProvider';
 import type { MemoryWithUser, MemoryReplyWithUser } from '@/types/types';
@@ -19,7 +19,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Calendar, Tag, Heart, Mic, Edit, Trash2, Send, MessageCircle } from 'lucide-react';
+import { ArrowLeft, Calendar, Tag, Heart, Mic, Edit, Trash2, Send, MessageCircle, Reply } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 
@@ -47,6 +47,8 @@ export default function MemoryDetail() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteReplyId, setDeleteReplyId] = useState<string | null>(null);
   const [deleteMemoryDialogOpen, setDeleteMemoryDialogOpen] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [nestedReplyContent, setNestedReplyContent] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (id) {
@@ -101,6 +103,45 @@ export default function MemoryDetail() {
       });
 
       setReplyContent('');
+      await loadMemoryAndReplies();
+    } catch (error) {
+      console.error('发送回复失败:', error);
+      toast({
+        title: '发送失败',
+        description: '无法发送回复',
+        variant: 'destructive',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmitNestedReply = async (parentId: string) => {
+    const content = nestedReplyContent[parentId]?.trim();
+    if (!content || !id) {
+      toast({
+        title: '提示',
+        description: '请输入回复内容',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      await createMemoryReply({
+        memory_id: id,
+        content,
+        parent_id: parentId,
+      });
+
+      toast({
+        title: '成功',
+        description: '回复发送成功',
+      });
+
+      setNestedReplyContent((prev) => ({ ...prev, [parentId]: '' }));
+      setReplyingTo(null);
       await loadMemoryAndReplies();
     } catch (error) {
       console.error('发送回复失败:', error);
@@ -299,7 +340,7 @@ export default function MemoryDetail() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <MessageCircle className="w-5 h-5" />
-            回复 ({replies.length})
+            回复 ({replies.reduce((count, reply) => count + 1 + (reply.replies?.length || 0), 0)})
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -308,35 +349,129 @@ export default function MemoryDetail() {
             <div className="space-y-4">
               {replies.map((reply) => {
                 const isReplyOwner = reply.user_id === profile?.id;
+                const isReplying = replyingTo === reply.id;
+                
                 return (
-                  <div key={reply.id} className="flex gap-3 p-4 bg-muted rounded-lg">
-                    <Avatar className="w-8 h-8">
-                      <AvatarImage src={reply.user?.avatar_url || undefined} />
-                      <AvatarFallback>{reply.user?.nickname?.[0] || '?'}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-sm">{reply.user?.nickname || '未知用户'}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {format(new Date(reply.created_at), 'yyyy-MM-dd HH:mm', { locale: zhCN })}
-                          </span>
+                  <div key={reply.id} className="space-y-3">
+                    {/* 主回复 */}
+                    <div className="flex gap-3 p-4 bg-muted rounded-lg">
+                      <Avatar className="w-8 h-8">
+                        <AvatarImage src={reply.user?.avatar_url || undefined} />
+                        <AvatarFallback>{reply.user?.nickname?.[0] || '?'}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-sm">{reply.user?.nickname || reply.user?.username || '未知用户'}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {format(new Date(reply.created_at), 'yyyy-MM-dd HH:mm', { locale: zhCN })}
+                            </span>
+                          </div>
+                          {isReplyOwner && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setDeleteReplyId(reply.id);
+                                setDeleteDialogOpen(true);
+                              }}
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          )}
                         </div>
-                        {isReplyOwner && (
+                        <p className="text-sm whitespace-pre-wrap">{reply.content}</p>
+                        
+                        {/* 回复按钮 */}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setReplyingTo(isReplying ? null : reply.id)}
+                        >
+                          <Reply className="w-3 h-3 mr-1" />
+                          回复 {reply.replies && reply.replies.length > 0 && `(${reply.replies.length})`}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* 嵌套回复列表 */}
+                    {reply.replies && reply.replies.length > 0 && (
+                      <div className="ml-8 space-y-2 pl-4 border-l-2 border-muted">
+                        {reply.replies.map((nestedReply) => {
+                          const isNestedReplyOwner = nestedReply.user_id === profile?.id;
+                          
+                          return (
+                            <div key={nestedReply.id} className="flex gap-2 p-3 bg-muted/50 rounded-lg">
+                              <Avatar className="w-6 h-6">
+                                <AvatarImage src={nestedReply.user?.avatar_url || undefined} />
+                                <AvatarFallback className="text-xs">
+                                  {nestedReply.user?.nickname?.[0] || nestedReply.user?.username?.[0] || '?'}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="flex-1">
+                                <div className="flex items-center justify-between mb-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-medium">
+                                      {nestedReply.user?.nickname || nestedReply.user?.username || '未知用户'}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground">
+                                      {format(new Date(nestedReply.created_at), 'MM-dd HH:mm', { locale: zhCN })}
+                                    </span>
+                                  </div>
+                                  {isNestedReplyOwner && (
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        setDeleteReplyId(nestedReply.id);
+                                        setDeleteDialogOpen(true);
+                                      }}
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </Button>
+                                  )}
+                                </div>
+                                <p className="text-xs whitespace-pre-wrap">{nestedReply.content}</p>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* 嵌套回复输入框 */}
+                    {isReplying && (
+                      <div className="ml-8 space-y-2 pl-4 border-l-2 border-primary">
+                        <Textarea
+                          placeholder="写下你的回复..."
+                          value={nestedReplyContent[reply.id] || ''}
+                          onChange={(e) =>
+                            setNestedReplyContent((prev) => ({ ...prev, [reply.id]: e.target.value }))
+                          }
+                          rows={2}
+                        />
+                        <div className="flex gap-2">
                           <Button
-                            variant="ghost"
                             size="sm"
+                            onClick={() => handleSubmitNestedReply(reply.id)}
+                            disabled={submitting || !nestedReplyContent[reply.id]?.trim()}
+                          >
+                            <Send className="w-3 h-3 mr-1" />
+                            发送回复
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
                             onClick={() => {
-                              setDeleteReplyId(reply.id);
-                              setDeleteDialogOpen(true);
+                              setReplyingTo(null);
+                              setNestedReplyContent((prev) => ({ ...prev, [reply.id]: '' }));
                             }}
                           >
-                            <Trash2 className="w-3 h-3" />
+                            取消
                           </Button>
-                        )}
+                        </div>
                       </div>
-                      <p className="text-sm whitespace-pre-wrap">{reply.content}</p>
-                    </div>
+                    )}
                   </div>
                 );
               })}
@@ -345,7 +480,7 @@ export default function MemoryDetail() {
             <p className="text-center text-muted-foreground py-8">暂无回复</p>
           )}
 
-          {/* 回复输入框 */}
+          {/* 主回复输入框 */}
           <div className="space-y-2">
             <Textarea
               placeholder="写下你的回复..."

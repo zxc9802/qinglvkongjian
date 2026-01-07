@@ -762,7 +762,8 @@ export async function updateMessageHidden(messageId: string, isHidden: boolean):
 // ==================== Memory Reply API ====================
 
 export async function getMemoryReplies(memoryId: string): Promise<MemoryReplyWithUser[]> {
-  const { data, error } = await supabase
+  // 获取所有回复（包括主回复和嵌套回复）
+  const { data: allReplies, error } = await supabase
     .from('memory_replies')
     .select(`
       *,
@@ -776,7 +777,21 @@ export async function getMemoryReplies(memoryId: string): Promise<MemoryReplyWit
     return [];
   }
 
-  return Array.isArray(data) ? data : [];
+  if (!Array.isArray(allReplies)) return [];
+
+  // 分离主回复和嵌套回复
+  const mainReplies = allReplies.filter(reply => !reply.parent_id);
+  const nestedReplies = allReplies.filter(reply => reply.parent_id);
+
+  // 为每个主回复添加嵌套回复
+  const repliesWithNested = mainReplies.map(reply => ({
+    ...reply,
+    replies: nestedReplies
+      .filter(nested => nested.parent_id === reply.id)
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+  }));
+
+  return repliesWithNested;
 }
 
 export async function createMemoryReply(input: CreateMemoryReplyInput): Promise<MemoryReply | null> {

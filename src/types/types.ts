@@ -72,6 +72,7 @@ export interface MemoryReply {
   content: string;
   created_at: string;
   updated_at: string;
+  parent_id?: string;
 }
 
 // 扩展类型（包含关联数据）
@@ -81,6 +82,7 @@ export interface MemoryWithUser extends Memory {
 
 export interface MemoryReplyWithUser extends MemoryReply {
   user?: Profile;
+  replies?: MemoryReplyWithUser[];
 }
 
 export interface MessageWithUsers extends Message {
@@ -122,6 +124,7 @@ export interface CreateMessageInput {
 export interface CreateMemoryReplyInput {
   memory_id: string;
   content: string;
+  parent_id?: string;
 }
 
 export interface UpdateProfileInput {
