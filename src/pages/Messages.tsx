@@ -29,6 +29,8 @@ export default function Messages() {
     try {
       setLoading(true);
       const data = await getMessages();
+      console.log('📨 加载的留言数据:', data);
+      console.log('📨 第一条留言的replies:', data[0]?.replies);
       setMessages(data);
       
       const count = await getUnreadMessageCount();
@@ -189,31 +191,6 @@ export default function Messages() {
     }
   };
 
-  // 组织留言为树形结构
-  const organizeMessages = (messages: MessageWithUsers[]) => {
-    const messageMap = new Map<string, MessageWithUsers & { replies: MessageWithUsers[] }>();
-    const rootMessages: (MessageWithUsers & { replies: MessageWithUsers[] })[] = [];
-
-    // 初始化所有留言
-    messages.forEach((msg) => {
-      messageMap.set(msg.id, { ...msg, replies: [] });
-    });
-
-    // 组织树形结构
-    messages.forEach((msg) => {
-      const message = messageMap.get(msg.id)!;
-      if (msg.parent_id && messageMap.has(msg.parent_id)) {
-        messageMap.get(msg.parent_id)!.replies.push(message);
-      } else {
-        rootMessages.push(message);
-      }
-    });
-
-    return rootMessages;
-  };
-
-  const organizedMessages = organizeMessages(messages);
-
   return (
     <div className="container mx-auto py-8 px-4">
       <div className="max-w-4xl mx-auto">
@@ -263,7 +240,7 @@ export default function Messages() {
           </div>
         ) : (
           <div className="space-y-4">
-            {organizedMessages.map((message) => {
+            {messages.map((message) => {
               const isReceived = message.to_user_id === profile?.id;
               const isUnread = isReceived && !message.is_read;
               const isSentByMe = message.from_user_id === profile?.id;
