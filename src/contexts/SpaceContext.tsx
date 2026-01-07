@@ -31,19 +31,26 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
       // 获取所有已接受的邀请（作为被邀请人）
       const { data: acceptedInvitations, error } = await supabase
         .from('invitations')
-        .select('inviter_id, profiles!invitations_inviter_id_fkey(*)')
+        .select('inviter_id')
         .eq('invitee_id', profile.id)
         .eq('status', 'accepted');
 
       if (error) {
         console.error('获取已接受的邀请失败:', error);
-      } else if (acceptedInvitations) {
-        // 添加邀请人的空间
-        acceptedInvitations.forEach((inv: any) => {
-          if (inv.profiles) {
-            spaces.push(inv.profiles);
-          }
-        });
+      } else if (acceptedInvitations && acceptedInvitations.length > 0) {
+        // 获取邀请人的信息
+        const inviterIds = acceptedInvitations.map((inv: any) => inv.inviter_id);
+        
+        const { data: inviterProfiles, error: inviterError } = await supabase
+          .from('profiles')
+          .select('*')
+          .in('id', inviterIds);
+
+        if (inviterError) {
+          console.error('获取邀请人信息失败:', inviterError);
+        } else if (inviterProfiles) {
+          spaces.push(...inviterProfiles);
+        }
       }
 
       setAvailableSpaces(spaces);

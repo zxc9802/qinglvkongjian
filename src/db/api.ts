@@ -18,12 +18,21 @@ import type {
 } from '@/types/types';
 
 // 获取当前空间的owner_id（从localStorage）
-function getCurrentSpaceOwnerId(): string {
+async function getCurrentSpaceOwnerId(): Promise<string> {
   const spaceOwnerId = localStorage.getItem('currentSpaceOwnerId');
-  if (!spaceOwnerId) {
-    throw new Error('未找到当前空间信息，请刷新页面');
+  if (spaceOwnerId) {
+    return spaceOwnerId;
   }
-  return spaceOwnerId;
+  
+  // 如果localStorage中没有，使用当前用户的ID
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    throw new Error('用户未登录');
+  }
+  
+  // 保存到localStorage
+  localStorage.setItem('currentSpaceOwnerId', user.id);
+  return user.id;
 }
 
 // ==================== Profile API ====================
@@ -111,7 +120,7 @@ export async function updateUserRole(userId: string, role: 'user' | 'admin'): Pr
 export async function getMemories(page = 1, pageSize = 20): Promise<MemoryWithUser[]> {
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
-  const spaceOwnerId = getCurrentSpaceOwnerId();
+  const spaceOwnerId = await getCurrentSpaceOwnerId();
 
   const { data, error } = await supabase
     .from('memories')
@@ -154,7 +163,7 @@ export async function createMemory(input: CreateMemoryInput): Promise<Memory | n
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const spaceOwnerId = getCurrentSpaceOwnerId();
+  const spaceOwnerId = await getCurrentSpaceOwnerId();
 
   const { data, error } = await supabase
     .from('memories')
@@ -227,7 +236,7 @@ export async function searchMemories(query: string): Promise<MemoryWithUser[]> {
 // ==================== Important Date API ====================
 
 export async function getImportantDates(): Promise<ImportantDate[]> {
-  const spaceOwnerId = getCurrentSpaceOwnerId();
+  const spaceOwnerId = await getCurrentSpaceOwnerId();
   
   const { data, error } = await supabase
     .from('important_dates')
@@ -247,7 +256,7 @@ export async function createImportantDate(input: CreateImportantDateInput): Prom
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const spaceOwnerId = getCurrentSpaceOwnerId();
+  const spaceOwnerId = await getCurrentSpaceOwnerId();
 
   const { data, error } = await supabase
     .from('important_dates')
@@ -300,7 +309,7 @@ export async function deleteImportantDate(id: string): Promise<void> {
 export async function getMessages(page = 1, pageSize = 50): Promise<MessageWithUsers[]> {
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
-  const spaceOwnerId = getCurrentSpaceOwnerId();
+  const spaceOwnerId = await getCurrentSpaceOwnerId();
 
   const { data, error } = await supabase
     .from('messages')
@@ -325,7 +334,7 @@ export async function getUnreadMessageCount(): Promise<number> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return 0;
 
-  const spaceOwnerId = getCurrentSpaceOwnerId();
+  const spaceOwnerId = await getCurrentSpaceOwnerId();
 
   const { count, error } = await supabase
     .from('messages')
@@ -346,7 +355,7 @@ export async function createMessage(input: CreateMessageInput): Promise<Message 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const spaceOwnerId = getCurrentSpaceOwnerId();
+  const spaceOwnerId = await getCurrentSpaceOwnerId();
 
   const { data, error } = await supabase
     .from('messages')
