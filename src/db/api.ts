@@ -319,7 +319,8 @@ export async function getMessages(page = 1, pageSize = 50): Promise<MessageWithU
     .from('messages')
     .select(`
       *,
-      from_user:profiles!messages_from_user_id_fkey(*)
+      from_user:profiles!messages_from_user_id_fkey(*),
+      to_user:profiles!messages_to_user_id_fkey(*)
     `)
     .eq('space_owner_id', spaceOwnerId)
     .order('created_at', { ascending: false });
