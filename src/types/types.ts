@@ -27,6 +27,7 @@ export interface Invitation {
 export interface Memory {
   id: string;
   user_id: string;
+  space_owner_id: string;
   title: string | null;
   content: string | null;
   mood: string | null;
@@ -43,6 +44,7 @@ export interface Memory {
 export interface ImportantDate {
   id: string;
   user_id: string;
+  space_owner_id: string;
   title: string;
   date: string;
   repeat_yearly: boolean;
@@ -54,6 +56,7 @@ export interface Message {
   id: string;
   from_user_id: string;
   to_user_id: string;
+  space_owner_id: string;
   content: string;
   is_read: boolean;
   is_hidden: boolean;
