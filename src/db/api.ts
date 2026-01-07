@@ -503,13 +503,12 @@ export async function createInvitation(inviteeUsername: string): Promise<Invitat
 
 // 获取发出的邀请
 export async function getSentInvitations(): Promise<InvitationWithUsers[]> {
-  const { data, error } = await supabase
+  const userId = (await supabase.auth.getUser()).data.user!.id;
+  
+  const { data: invitations, error } = await supabase
     .from('invitations')
-    .select(`
-      *,
-      invitee:invitee_id(id, username, nickname, avatar_url)
-    `)
-    .eq('inviter_id', (await supabase.auth.getUser()).data.user!.id)
+    .select('*')
+    .eq('inviter_id', userId)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -517,21 +516,39 @@ export async function getSentInvitations(): Promise<InvitationWithUsers[]> {
     throw error;
   }
 
-  return (data || []).map(item => ({
-    ...item,
-    invitee: Array.isArray(item.invitee) ? item.invitee[0] : item.invitee,
+  if (!invitations || invitations.length === 0) {
+    return [];
+  }
+
+  // 获取所有被邀请人的ID
+  const inviteeIds = invitations.map(inv => inv.invitee_id);
+
+  // 查询被邀请人的信息
+  const { data: profiles, error: profilesError } = await supabase
+    .from('profiles')
+    .select('id, username, nickname, avatar_url')
+    .in('id', inviteeIds);
+
+  if (profilesError) {
+    console.error('获取用户信息失败:', profilesError);
+    throw profilesError;
+  }
+
+  // 组合数据
+  return invitations.map(invitation => ({
+    ...invitation,
+    invitee: profiles?.find(p => p.id === invitation.invitee_id),
   })) as InvitationWithUsers[];
 }
 
 // 获取收到的邀请
 export async function getReceivedInvitations(): Promise<InvitationWithUsers[]> {
-  const { data, error } = await supabase
+  const userId = (await supabase.auth.getUser()).data.user!.id;
+  
+  const { data: invitations, error } = await supabase
     .from('invitations')
-    .select(`
-      *,
-      inviter:inviter_id(id, username, nickname, avatar_url)
-    `)
-    .eq('invitee_id', (await supabase.auth.getUser()).data.user!.id)
+    .select('*')
+    .eq('invitee_id', userId)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -539,9 +556,28 @@ export async function getReceivedInvitations(): Promise<InvitationWithUsers[]> {
     throw error;
   }
 
-  return (data || []).map(item => ({
-    ...item,
-    inviter: Array.isArray(item.inviter) ? item.inviter[0] : item.inviter,
+  if (!invitations || invitations.length === 0) {
+    return [];
+  }
+
+  // 获取所有邀请人的ID
+  const inviterIds = invitations.map(inv => inv.inviter_id);
+
+  // 查询邀请人的信息
+  const { data: profiles, error: profilesError } = await supabase
+    .from('profiles')
+    .select('id, username, nickname, avatar_url')
+    .in('id', inviterIds);
+
+  if (profilesError) {
+    console.error('获取用户信息失败:', profilesError);
+    throw profilesError;
+  }
+
+  // 组合数据
+  return invitations.map(invitation => ({
+    ...invitation,
+    inviter: profiles?.find(p => p.id === invitation.inviter_id),
   })) as InvitationWithUsers[];
 }
 
