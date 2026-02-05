@@ -9,6 +9,7 @@ import Invitations from './pages/Invitations';
 import MemberSpace from './pages/MemberSpace';
 import Profile from './pages/Profile';
 import Login from './pages/Login';
+import AdminPanel from './pages/AdminPanel';
 
 export interface RouteConfig {
   name: string;
@@ -71,6 +72,12 @@ const routes: RouteConfig[] = [
     name: '登录',
     path: '/login',
     element: <Login />,
+    visible: false,
+  },
+  {
+    name: '管理员后台',
+    path: '/admin',
+    element: <AdminPanel />,
     visible: false,
   },
 ];

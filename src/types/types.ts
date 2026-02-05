@@ -12,6 +12,8 @@ export interface Profile {
   partner_id: string | null;
   hide_memories: boolean;
   hide_messages: boolean;
+  has_access: boolean;
+  is_admin: boolean;
   created_at: string;
 }
 
@@ -94,6 +96,21 @@ export interface MessageWithUsers extends Message {
 export interface InvitationWithUsers extends Invitation {
   inviter?: Profile;
   invitee?: Profile;
+}
+
+export interface AccessCode {
+  id: string;
+  code: string;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+  expires_at: string | null;
+  used_count: number;
+  max_uses: number | null;
+}
+
+export interface AccessCodeWithCreator extends AccessCode {
+  creator?: Profile;
 }
 
 // 表单类型

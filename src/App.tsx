@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider } from '@/components/auth/AuthProvider';
 import { SpaceProvider } from '@/contexts/SpaceContext';
 import { RequireAuth } from '@/components/auth/RequireAuth';
+import AccessCodeGuard from '@/components/auth/AccessCodeGuard';
 import { Toaster } from '@/components/ui/toaster';
 import Header from '@/components/common/Header';
 import routes from './routes';
@@ -13,17 +14,19 @@ const App = () => {
         <SpaceProvider>
           <Toaster />
           <RequireAuth whiteList={['/login']}>
-            <div className="flex flex-col min-h-screen">
-              <Header />
-              <main className="flex-grow">
-                <Routes>
-                  {routes.map((route, index) => (
-                    <Route key={index} path={route.path} element={route.element} />
-                  ))}
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </main>
-            </div>
+            <AccessCodeGuard>
+              <div className="flex flex-col min-h-screen">
+                <Header />
+                <main className="flex-grow">
+                  <Routes>
+                    {routes.map((route, index) => (
+                      <Route key={index} path={route.path} element={route.element} />
+                    ))}
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </main>
+              </div>
+            </AccessCodeGuard>
           </RequireAuth>
         </SpaceProvider>
       </AuthProvider>

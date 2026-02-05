@@ -6,7 +6,7 @@ import routes from '@/routes';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { Heart, Menu, User, LogOut } from 'lucide-react';
+import { Heart, Menu, User, LogOut, Shield } from 'lucide-react';
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -55,6 +55,16 @@ const Header = () => {
             <div className="hidden xl:block">
               <SpaceSwitcher />
             </div>
+
+            {/* Admin Button - Desktop */}
+            {profile?.is_admin && (
+              <Link to="/admin" className="hidden xl:block">
+                <Button variant="outline" size="sm">
+                  <Shield className="h-4 w-4 mr-2" />
+                  管理后台
+                </Button>
+              </Link>
+            )}
 
             <Link to="/profile" className="hidden xl:flex items-center gap-2">
               <Avatar className="h-8 w-8">
@@ -118,6 +128,18 @@ const Header = () => {
                         {item.name}
                       </Link>
                     ))}
+                    
+                    {/* Admin Link - Mobile */}
+                    {profile?.is_admin && (
+                      <Link
+                        to="/admin"
+                        className="px-4 py-2 text-sm font-medium rounded-lg transition-colors text-foreground/80 hover:text-foreground hover:bg-accent flex items-center gap-2"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        <Shield className="h-4 w-4" />
+                        管理后台
+                      </Link>
+                    )}
                   </div>
 
                   {/* Sign Out */}

@@ -6,6 +6,7 @@ import type {
   ImportantDate,
   Message,
   Invitation,
+  AccessCode,
   MemoryWithUser,
   MemoryReplyWithUser,
   MessageWithUsers,
@@ -843,6 +844,101 @@ export async function deleteMemoryReply(id: string): Promise<void> {
 
   if (error) {
     console.error('删除回复失败:', error);
+    throw error;
+  }
+}
+
+// ==================== Access Code API ====================
+
+export async function verifyAccessCode(code: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('verify_access_code', {
+    input_code: code.toUpperCase().trim(),
+  });
+
+  if (error) {
+    console.error('验证密码锁失败:', error);
+    throw error;
+  }
+
+  return data === true;
+}
+
+export async function getAccessCodes(): Promise<AccessCode[]> {
+  const { data, error } = await supabase
+    .from('access_codes')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('获取密码锁列表失败:', error);
+    return [];
+  }
+
+  return Array.isArray(data) ? data : [];
+}
+
+export async function createAccessCode(options?: {
+  code?: string;
+  expiresAt?: string;
+  maxUses?: number;
+}): Promise<AccessCode | null> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  // 如果没有提供code，生成随机code
+  let finalCode: string;
+  if (options?.code) {
+    finalCode = options.code;
+  } else {
+    const { data: generatedCode } = await supabase.rpc('generate_access_code');
+    if (!generatedCode) {
+      throw new Error('生成密码锁失败');
+    }
+    finalCode = generatedCode;
+  }
+
+  const { data, error } = await supabase
+    .from('access_codes')
+    .insert({
+      code: finalCode.toUpperCase().trim(),
+      created_by: user.id,
+      expires_at: options?.expiresAt || null,
+      max_uses: options?.maxUses || null,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error('创建密码锁失败:', error);
+    throw error;
+  }
+
+  return data;
+}
+
+export async function updateAccessCode(
+  id: string,
+  updates: { is_active?: boolean; expires_at?: string | null; max_uses?: number | null }
+): Promise<void> {
+  const { error } = await supabase
+    .from('access_codes')
+    .update(updates)
+    .eq('id', id);
+
+  if (error) {
+    console.error('更新密码锁失败:', error);
+    throw error;
+  }
+}
+
+export async function deleteAccessCode(id: string): Promise<void> {
+  const { error } = await supabase
+    .from('access_codes')
+    .delete()
+    .eq('id', id);
+
+  if (error) {
+    console.error('删除密码锁失败:', error);
     throw error;
   }
 }
